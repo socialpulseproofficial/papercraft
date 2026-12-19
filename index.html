@@ -395,7 +395,7 @@ const SRV=async(input,o)=>{const imgs=[];for(const b of (o&&o.images)||[])imgs.p
  const body=JSON.stringify({messages:input,images:imgs});if(body.length>4.2e6){const e=new Error('big');e.code='failed';throw e}
  if(CL.on&&CL.sess&&CL.sess.exp-Date.now()<60000)await cRefresh();
  const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json',...(tok()?{Authorization:'Bearer '+tok()}:{})},body});
- if(!r.ok){const e=new Error('http');e.code=r.status===429?'rate_limited':'failed';throw e}return await r.json()};
+ if(!r.ok){const e=new Error('http');e.code=r.status===429?'rate_limited':'failed';try{e.detail=String((await r.json()).error||'').slice(0,200)}catch(x){}throw e}return await r.json()};
 SRV.limits=async()=>({images:true});
 const dlA=(n,b)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)};
 async function getSample(){if(_sm!==undefined)return _sm;try{_sm=window.claude?await claude.use('sample'):null}catch(e){_sm=null}
@@ -430,10 +430,10 @@ async function aiGo(fromAns){
  aiT=setInterval(()=>{i=Math.min(i+1,st.length-1);aiMsg(st[i]+'...')},3500);
  try{const r=await sm(AI,AIIMG.length?{modelTier:'default',cache:false,images:AIIMG}:{modelTier:'default',cache:false}),d=parseAI(r.text);
   if(d.ask){AI.push({role:'assistant',content:JSON.stringify({ask:String(d.ask)})});$('aiq').hidden=false;$('aiqt').textContent=String(d.ask);$('aians').value='';aiMsg('');$('aians').focus()}
-  else{applyAI(d);AI=[];AIIMG=[];$('aiq').hidden=true;$('aitopic').value=''}
- }catch(e){aiMsg(e&&e.code==='not_granted'?'Please allow Claude access when asked, then try again.':e&&e.code==='rate_limited'?'Too many requests. Please wait a moment and try again.':"We couldn't generate the paper right now. Your current paper is unchanged. Please try again.")}
+  else{applyAI(d);AI=[];AIIMG=[];$('aifile').value='';$('aiq').hidden=true;$('aitopic').value=''}
+ }catch(e){aiMsg(e&&e.code==='not_granted'?'Please allow Claude access when asked, then try again.':e&&e.code==='rate_limited'?'Too many requests. Please wait a moment and try again.':"We couldn't generate the paper right now. Your current paper is unchanged."+(e&&e.detail?' ('+e.detail+')':'')+' Please try again.')}
  finally{aiBusy=false;$('aigo').disabled=false;clearInterval(aiT)}}
-$('aigo').onclick=()=>aiGo();
+$('aigo').onclick=()=>{if($('aifile').files[0])$('aipdf').click();else aiGo()};
 const aiSend=()=>{const a=$('aians').value.trim();if(!a)return;const n=AI.filter(m=>m.role==='assistant').length;
  AI.push({role:'user',content:a+(n>=2?' (Do not ask any more questions; use sensible defaults.)':'')});$('aiq').hidden=true;aiGo(true)};
 $('aisend').onclick=aiSend;$('aians').onkeydown=e=>{if(e.key==='Enter')aiSend()};
@@ -482,7 +482,7 @@ $('bq').oninput=bank;$('pst').onchange=papers;$('pq').oninput=papers;
 $('sdr').onclick=()=>savePaper('draft');$('sfn').onclick=()=>savePaper('final');
 $('snw').onclick=()=>{S.pid=undefined;S.qs=[];S.secs=defSecs();S.exam='';S.marks=50;fill();drawSecs();sync();toast('New blank paper')};
 ['cls','subj','marks','time'].forEach(k=>$(k).addEventListener('input',()=>{S.ed=1}));
-const aiErr=e=>e&&e.code==='not_granted'?'Please allow Claude access when asked, then try again.':e&&e.code==='rate_limited'?'Too many requests. Please wait a moment and try again.':"We couldn't do that right now. Your paper is unchanged. Please try again.";
+const aiErr=e=>e&&e.code==='not_granted'?'Please allow Claude access when asked, then try again.':e&&e.code==='rate_limited'?'Too many requests. Please wait a moment and try again.':"We couldn't do that right now. Your paper is unchanged."+(e&&e.detail?' ('+e.detail+')':'')+' Please try again.';
 async function aiMod(ins){const sm=await getSample();if(!sm){aiMsg('AI needs claude.ai or a PaperCraft server with an API key (see README).');return}if(aiBusy)return;
  aiBusy=true;aiMsg('Working...');
  try{const cur={cls:S.cls,subj:S.subj,exam:S.exam,marks:S.marks,time:S.time,lang:S.lang,secs:S.secs,qs:S.qs.map(q=>({sec:q.sec||q.t,t:q.t,m:q.m,x:q.x,o:q.o,a:q.a}))};
